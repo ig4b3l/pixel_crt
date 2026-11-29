@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conversor de imagem para subpixels RGB</title>
+<style>
+:root{--bg:#f4f4f6;--fg:#16161a;--card:#fff;--bd:#d8d8de;--ac:#2a5bd7;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0f12;--fg:#ececf0;--card:#18191e;--bd:#2c2d35;--ac:#6f9bff}}
+:root[data-theme="dark"]{--bg:#0e0f12;--fg:#ececf0;--card:#18191e;--bd:#2c2d35;--ac:#6f9bff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px}
+main{max-width:960px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 4px}
+p.sub{margin:0 0 16px;opacity:.7}
+.panel{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;min-width:160px;flex:1}
+input[type=range]{width:100%;accent-color:var(--ac)}
+button,.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+input[type=file]{font:inherit}
+.out{background:#050608;border-radius:12px;overflow:auto;text-align:center;min-height:120px}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto}
+.msg{color:#888;padding:40px 16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Imagem → subpixels RGB</h1>
+<p class="sub">Envie uma imagem e ela vira uma grade de pixels de tela LCD (barras vermelha, verde e azul).</p>
+<div class="panel">
+  <div class="row">
+    <label>Imagem<input type="file" id="file" accept="image/*"></label>
+    <label>Colunas de pixels: <b id="vc">80</b><input type="range" id="cols" min="20" max="420" value="80"></label>
+    <label>Tamanho do pixel: <b id="vs">12</b> px<input type="range" id="size" min="6" max="24" value="12"></label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <label>Brilho: <b id="vb">1.2</b><input type="range" id="bright" min="0.5" max="2.5" step="0.1" value="1.2"></label>
+    <label>Brilho em volta (glow): <b id="vg">60</b>%<input type="range" id="glow" min="0" max="100" value="60"></label>
+    <button id="dl" disabled>Baixar PNG</button>
+  </div>
+</div>
+<div class="out" id="out"><div class="msg">Escolha uma imagem para começar.</div></div>
+</main>
+<script>
+(function(){
+  var img=null,canvas=null;
+  var $=function(i){return document.getElementById(i)};
+  var ids=["cols","size","bright","glow"];
+  function render(){
+    if(!img)return;
+    var cols=+$("cols").value,s=+$("size").value,br=+$("bright").value,gl=+$("glow").value/100;
+    $("vc").textContent=cols;$("vs").textContent=s;$("vb").textContent=br;$("vg").textContent=Math.round(gl*100);
+    var rows=Math.max(1,Math.round(cols*img.height/img.width));
+    var t=document.createElement("canvas");t.width=cols;t.height=rows;
+    var tc=t.getContext("2d");tc.drawImage(img,0,0,cols,rows);
+    var d=tc.getImageData(0,0,cols,rows).data;
+    var W=cols*s,H=rows*s;
+    var base=document.createElement("canvas");base.width=W;base.height=H;
+    var b=base.getContext("2d");
+    b.fillStyle="#050608";b.fillRect(0,0,W,H);
+    var sw=s/3,gap=Math.max(1,Math.round(s/8));
+    for(var y=0;y<rows;y++){for(var x=0;x<cols;x++){
+      var i=(y*cols+x)*4;
+      for(var c=0;c<3;c++){
+        var v=Math.min(255,d[i+c]*br);
+        b.fillStyle="rgb("+(c==0?v:0)+","+(c==1?v:0)+","+(c==2?v:0)+")";
+        b.fillRect(x*s+c*sw,y*s,sw-gap*0.5,s-gap);
+      }
+    }}
+    var cv=document.createElement("canvas");cv.width=W;cv.height=H;
+    var c2=cv.getContext("2d");
+    c2.drawImage(base,0,0);
+    if(gl>0){
+      c2.globalCompositeOperation="lighter";
+      try{
+        c2.filter="blur("+Math.max(2,s*0.6)+"px)";
+        c2.globalAlpha=gl;c2.drawImage(base,0,0);
+        c2.filter="blur("+Math.max(1,s*0.2)+"px)";
+        c2.drawImage(base,0,0);
+      }catch(e){}
+      c2.filter="none";c2.globalAlpha=1;c2.globalCompositeOperation="source-over";
+    }
+    canvas=cv;
+    $("out").innerHTML="";$("out").appendChild(cv);
+    $("dl").disabled=false;
+  }
+  $("file").addEventListener("change",function(e){
+    var f=e.target.files[0];if(!f)return;
+    var im=new Image();
+    im.onload=function(){img=im;render()};
+    im.src=URL.createObjectURL(f);
+  });
+  ids.forEach(function(i){$(i).addEventListener("input",render)});
+  $("dl").addEventListener("click",function(){
+    if(!canvas)return;
+    var btn=$("dl");
+    canvas.toBlob(function(blob){
+      if(!blob){alert("Não foi possível gerar o PNG. Tente diminuir as colunas ou o tamanho do pixel.");return;}
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement("a");
+      a.href=url;a.download="subpixel-rgb.png";
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
+      setTimeout(function(){URL.revokeObjectURL(url)},1000);
+      btn.textContent="Baixado!";setTimeout(function(){btn.textContent="Baixar PNG"},2000);
+    },"image/png");
+  });
+})();
+</script>
+</body>
+</html>
