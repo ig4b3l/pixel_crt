@@ -48,7 +48,12 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto}
   var img=null,canvas=null;
   var $=function(i){return document.getElementById(i)};
   var ids=["cols","size","bright","glow"];
+  function labels(){
+    $("vc").textContent=$("cols").value;$("vs").textContent=$("size").value;
+    $("vb").textContent=$("bright").value;$("vg").textContent=$("glow").value;
+  }
   function render(){
+    labels();
     if(!img)return;
     var cols=+$("cols").value,s=+$("size").value,br=+$("bright").value,gl=+$("glow").value/100;
     $("vc").textContent=cols;$("vs").textContent=s;$("vb").textContent=br;$("vg").textContent=Math.round(gl*100);
